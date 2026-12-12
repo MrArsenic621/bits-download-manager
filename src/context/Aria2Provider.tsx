@@ -13,7 +13,12 @@ import {
   requestPermission,
   sendNotification,
 } from "@tauri-apps/plugin-notification";
-import type { Download, Settings, Snapshot } from "../types";
+import type {
+  Aria2Option,
+  Download,
+  Settings,
+  Snapshot,
+} from "../types";
 
 export interface AddDownloadOptions {
   uri: string;
@@ -41,6 +46,7 @@ interface Aria2ContextType {
   resumeAll: () => Promise<void>;
   clearFinished: () => Promise<void>;
   updateSettings: (settings: Settings) => Promise<void>;
+  getAria2Options: () => Promise<Aria2Option[]>;
   setSpeedLimit: (gid: string, limit: number) => Promise<void>;
   getVault: () => Promise<any[]>;
   updateVault: (vault: any[]) => Promise<void>;
@@ -208,6 +214,11 @@ export const Aria2Provider: React.FC<{ children: React.ReactNode }> = ({
     setSettings(next);
   }, []);
 
+  const getAria2Options = useCallback(
+    () => invoke<Aria2Option[]>("get_aria2_options"),
+    [],
+  );
+
   const setSpeedLimit = useCallback(
     (gid: string, limit: number) =>
       invoke("set_speed_limit", { gid, limit }) as Promise<void>,
@@ -240,6 +251,7 @@ export const Aria2Provider: React.FC<{ children: React.ReactNode }> = ({
         resumeAll,
         clearFinished,
         updateSettings,
+        getAria2Options,
         setSpeedLimit,
         getVault,
         updateVault,

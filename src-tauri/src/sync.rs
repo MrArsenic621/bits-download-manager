@@ -1,6 +1,6 @@
 use crate::aria2::RpcClient;
 use crate::history;
-use crate::model::{Download, GlobalStat, Snapshot};
+use crate::model::{Download, Snapshot};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -198,17 +198,9 @@ fn collect(client: &RpcClient, ctx: &SyncContext) -> Result<Snapshot, String> {
 
     ctx.persist_history();
 
-    let global = GlobalStat {
-        download_speed: as_u64(gstat.get("downloadSpeed")),
-        upload_speed: as_u64(gstat.get("uploadSpeed")),
-        num_active: as_u64(gstat.get("numActive")),
-        num_waiting: as_u64(gstat.get("numWaiting")),
-        num_stopped: as_u64(gstat.get("numStopped")),
-    };
-
     Ok(Snapshot {
         downloads,
-        global,
+        global: gstat,
         aria2_version: None,
         startup_error: None,
     })

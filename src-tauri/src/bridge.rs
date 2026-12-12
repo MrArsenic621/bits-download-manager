@@ -49,7 +49,7 @@ pub fn start_bridge_server(
                 std::thread::spawn(move || {
                     handle_client(
                         &mut stream,
-                        client,
+                        Some(client),
                         sync,
                         app_data,
                         default_dir,
@@ -64,7 +64,7 @@ pub fn start_bridge_server(
 
 fn handle_client(
     stream: &mut TcpStream,
-    client: Arc<RpcClient>,
+    client: Option<Arc<RpcClient>>,
     sync: Arc<SyncContext>,
     app_data: PathBuf,
     default_dir: String,
@@ -124,6 +124,21 @@ fn handle_client(
     }
 
     if method == "POST" && (path == "/add" || path == "/download") {
+        let Some(client) = client.as_ref() else {
+            let body = json!({ "success": false, "error": "aria2 engine is not running" })
+                .to_string();
+            let response = format!(
+                "HTTP/1.1 503 Service Unavailable\r\n\
+                 Content-Type: application/json\r\n\
+                 Access-Control-Allow-Origin: *\r\n\
+                 Content-Length: {}\r\n\
+                 Connection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(response.as_bytes());
+            return;
+        };
         // Find body after double newline
         let body_str = if let Some(idx) = req.find("\r\n\r\n") {
             &req[idx + 4..]
@@ -248,7 +263,6 @@ mod tests {
 
         std::thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
-                let client = Arc::new(RpcClient::new(6800, "secret"));
                 let sync = Arc::new(SyncContext {
                     snapshot: Arc::new(std::sync::Mutex::new(crate::model::Snapshot::default())),
                     history: Arc::new(std::sync::Mutex::new(Default::default())),
@@ -258,7 +272,7 @@ mod tests {
                 });
                 handle_client(
                     &mut stream,
-                    client,
+                    None,
                     sync,
                     PathBuf::from("."),
                     String::new(),

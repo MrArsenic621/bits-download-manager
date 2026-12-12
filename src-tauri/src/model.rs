@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
@@ -70,6 +71,9 @@ pub struct Settings {
     pub shutdown_on_finish: bool,
     pub close_to_tray: bool,
     pub global_proxy: String,
+    /// Extra aria2 options, keyed by their command-line name (without `--`).
+    /// Applied at daemon startup and on save via `aria2.changeGlobalOption`.
+    pub aria2_options: BTreeMap<String, String>,
     /// Netscape cookies.txt contents / path / browser name used automatically for
     /// yt-dlp stream requests (mainly YouTube). Empty = no saved cookie.
     pub youtube_cookie: String,
@@ -91,9 +95,35 @@ impl Default for Settings {
             shutdown_on_finish: false,
             close_to_tray: true,
             global_proxy: String::new(),
+            aria2_options: BTreeMap::new(),
             youtube_cookie: String::new(),
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Aria2OptionKind {
+    Boolean,
+    Number,
+    Select,
+    Text,
+}
+
+/// One configurable aria2 option, parsed from `aria2c --help=#all`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Aria2Option {
+    pub name: String,
+    pub short: Option<char>,
+    pub kind: Aria2OptionKind,
+    pub possible: Option<String>,
+    pub default: Option<String>,
+    pub description: String,
+    pub tags: Vec<String>,
+    /// Option is owned by the app and cannot be edited.
+    pub managed: bool,
+    /// Option only takes effect after the daemon restarts.
+    pub restart: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

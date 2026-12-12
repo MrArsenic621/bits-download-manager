@@ -309,6 +309,13 @@ fn get_settings(state: tauri::State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
 }
 
+/// Full aria2 option catalog, parsed from the bundled binary's own help.
+#[tauri::command]
+fn get_aria2_options(app: tauri::AppHandle) -> Result<Vec<model::Aria2Option>, String> {
+    let binary = Aria2Process::ensure_binary(&app)?;
+    aria2::option_catalog(&binary)
+}
+
 #[tauri::command]
 async fn update_settings(
     state: tauri::State<'_, AppState>,
@@ -330,6 +337,7 @@ async fn update_settings(
             if let Err(e) = client.change_global_option(options) {
                 return Err(e);
             }
+            client.apply_global_options(&settings.aria2_options)?;
         }
         if let Ok(mut guard) = settings_arc.lock() {
             *guard = settings.clone();
@@ -901,6 +909,7 @@ pub fn run() {
             delete_download,
             clear_finished,
             get_settings,
+            get_aria2_options,
             update_settings,
             set_speed_limit,
             calculate_checksum,

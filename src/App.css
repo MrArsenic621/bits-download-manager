@@ -906,6 +906,174 @@ body {
   border-bottom-color: var(--accent);
 }
 
+.aria2-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 8px;
+}
+
+.aria2-search {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.aria2-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.aria2-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aria2-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.aria2-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-faint);
+  background: var(--surface-hover);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.aria2-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+}
+
+.aria2-option.is-managed {
+  opacity: 0.72;
+}
+
+.aria2-option-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.aria2-option-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.aria2-option-name code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.aria2-short {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.aria2-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--warning);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0 5px;
+}
+
+.aria2-option-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.aria2-option-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.aria2-option-control input,
+.aria2-option-control select {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.aria2-option-control input:focus,
+.aria2-option-control select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.aria2-managed {
+  width: 100%;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.aria2-reset {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.aria2-reset:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.aria2-loading,
+.aria2-empty {
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .extension-guide {
   display: flex;
   flex-direction: column;

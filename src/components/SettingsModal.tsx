@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useAria2 } from "../context/Aria2Provider";
-import type { Settings } from "../types";
+import type { Aria2Option, Settings } from "../types";
 import { CloseIcon, FolderIcon, TrashIcon, PlusIcon } from "../lib/icons";
 
 const SPEED_LIMITS: { label: string; value: number }[] = [
@@ -18,10 +18,153 @@ interface Props {
   onClose: () => void;
 }
 
-type TabKey = "general" | "scheduler" | "extension";
+type TabKey = "general" | "scheduler" | "extension" | "aria2";
+
+const OPTION_GROUP_ORDER = [
+  "basic",
+  "http",
+  "https",
+  "ftp",
+  "metalink",
+  "bittorrent",
+  "cookie",
+  "hook",
+  "file",
+  "rpc",
+  "checksum",
+  "advanced",
+  "experimental",
+  "deprecated",
+];
+
+const OPTION_GROUP_LABELS: Record<string, string> = {
+  basic: "Basic",
+  http: "HTTP / FTP / SFTP",
+  https: "HTTPS",
+  ftp: "FTP / SFTP",
+  metalink: "Metalink",
+  bittorrent: "BitTorrent",
+  cookie: "Cookies",
+  hook: "Hooks",
+  file: "File",
+  rpc: "RPC",
+  checksum: "Checksum",
+  advanced: "Advanced",
+  experimental: "Experimental",
+  deprecated: "Deprecated",
+};
+
+function primaryGroup(tags: string[]): string {
+  for (const tag of OPTION_GROUP_ORDER) {
+    if (tags.includes(tag)) return tag;
+  }
+  return "advanced";
+}
+
+const MANAGED_IN_GENERAL: Record<string, true> = {
+  dir: true,
+  split: true,
+  "max-concurrent-downloads": true,
+  "max-overall-download-limit": true,
+  "all-proxy": true,
+};
+
+function OptionField({
+  option,
+  value,
+  onChange,
+}: {
+  option: Aria2Option;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const defaultLabel = option.default ? `Default: ${option.default}` : "aria2 default";
+  const placeholder = option.default ?? option.possible ?? "aria2 default";
+
+  let control: React.ReactNode;
+  if (option.managed) {
+    control = (
+      <span className="aria2-managed">
+        {MANAGED_IN_GENERAL[option.name] ? "Set in General" : "Managed by Bits"}
+      </span>
+    );
+  } else if (option.kind === "boolean") {
+    control = (
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{defaultLabel}</option>
+        <option value="true">true</option>
+        <option value="false">false</option>
+      </select>
+    );
+  } else if (option.kind === "select" && option.possible) {
+    const values = option.possible
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    control = (
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{defaultLabel}</option>
+        {values.map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+      </select>
+    );
+  } else if (option.kind === "number" && option.possible) {
+    const range = option.possible.match(/^(\d+)-(\d+|\*)$/);
+    control = (
+      <input
+        type="number"
+        min={range?.[1]}
+        max={range?.[2] === "*" ? undefined : range?.[2]}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  } else {
+    control = (
+      <input
+        value={value}
+        placeholder={placeholder}
+        spellCheck={false}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+
+  return (
+    <div className={`aria2-option ${option.managed ? "is-managed" : ""}`}>
+      <div className="aria2-option-info">
+        <div className="aria2-option-name">
+          <code>--{option.name}</code>
+          {option.short && <span className="aria2-short">-{option.short}</span>}
+          {option.restart && !option.managed && (
+            <span className="aria2-pill">restart</span>
+          )}
+        </div>
+        <p className="aria2-option-desc">{option.description}</p>
+      </div>
+      <div className="aria2-option-control">
+        {control}
+        {!option.managed && value !== "" && (
+          <button
+            className="aria2-reset"
+            onClick={() => onChange("")}
+            title="Use aria2 default"
+          >
+            ×
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function SettingsModal({ onClose }: Props) {
-  const { settings, updateSettings, getVault, updateVault } = useAria2();
+  const { settings, updateSettings, getVault, updateVault, getAria2Options } =
+    useAria2();
   const [activeTab, setActiveTab] = useState<TabKey>("general");
   const [form, setForm] = useState<Settings>(() =>
     settings
@@ -40,18 +183,30 @@ export default function SettingsModal({ onClose }: Props) {
           shutdown_on_finish: false,
           close_to_tray: true,
           global_proxy: "",
+          aria2_options: {},
           youtube_cookie: "",
         },
   );
   const [vault, setVault] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [catalog, setCatalog] = useState<Aria2Option[] | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [optionQuery, setOptionQuery] = useState("");
 
   useEffect(() => {
     if (activeTab === "extension") {
         getVault().then(setVault).catch(() => {});
     }
   }, [activeTab, getVault]);
+
+  useEffect(() => {
+    if (activeTab === "aria2" && catalog === null && catalogError === null) {
+      getAria2Options()
+        .then(setCatalog)
+        .catch((e) => setCatalogError(String(e)));
+    }
+  }, [activeTab, catalog, catalogError, getAria2Options]);
 
   const addVaultEntry = () => {
     const newEntry = { domain: "", auth_user: "", auth_pass: "", cookies: "" };
@@ -72,6 +227,17 @@ export default function SettingsModal({ onClose }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const setOption = (name: string, value: string) =>
+    setForm((f) => {
+      const next = { ...f.aria2_options };
+      if (value === "") {
+        delete next[name];
+      } else {
+        next[name] = value;
+      }
+      return { ...f, aria2_options: next };
+    });
+
   const browse = async () => {
     const dir = await open({ directory: true, title: "Choose default folder" });
     if (typeof dir === "string") set("default_dir", dir);
@@ -89,6 +255,21 @@ export default function SettingsModal({ onClose }: Props) {
       setBusy(false);
     }
   };
+
+  const query = optionQuery.trim().toLowerCase();
+  const visibleOptions = (catalog ?? []).filter(
+    (option) =>
+      !query ||
+      option.name.includes(query) ||
+      option.description.toLowerCase().includes(query) ||
+      option.tags.some((tag) => tag.includes(query)),
+  );
+  const optionGroups = OPTION_GROUP_ORDER.map((tag) => ({
+    tag,
+    options: visibleOptions.filter(
+      (option) => primaryGroup(option.tags) === tag,
+    ),
+  })).filter((group) => group.options.length > 0);
 
   return (
     <div className="modal-overlay" onMouseDown={onClose}>
@@ -118,6 +299,12 @@ export default function SettingsModal({ onClose }: Props) {
             onClick={() => setActiveTab("extension")}
           >
             Browser Extension
+          </button>
+          <button
+            className={`settings-tab ${activeTab === "aria2" ? "active" : ""}`}
+            onClick={() => setActiveTab("aria2")}
+          >
+            aria2 Options
           </button>
         </div>
 
@@ -346,6 +533,50 @@ export default function SettingsModal({ onClose }: Props) {
                 ))}
                 <button className="btn btn-sm" onClick={addVaultEntry}><PlusIcon/> Add Entry</button>
               </div>
+            </div>
+          )}
+
+          {activeTab === "aria2" && (
+            <div className="aria2-options">
+              <p className="field-hint">
+                Every option supported by the bundled aria2c. Empty fields use
+                aria2 defaults. Options marked <b>restart</b> only take effect
+                after the app restarts; the rest are applied immediately.
+              </p>
+
+              <input
+                className="aria2-search"
+                value={optionQuery}
+                onChange={(e) => setOptionQuery(e.target.value)}
+                placeholder="Search options…"
+                spellCheck={false}
+              />
+
+              {catalogError && <div className="form-error">{catalogError}</div>}
+              {!catalog && !catalogError && (
+                <div className="aria2-loading">Loading aria2 options…</div>
+              )}
+
+              {optionGroups.map((group) => (
+                <section key={group.tag} className="aria2-group">
+                  <h3 className="aria2-group-title">
+                    {OPTION_GROUP_LABELS[group.tag] ?? group.tag}
+                    <span className="aria2-count">{group.options.length}</span>
+                  </h3>
+                  {group.options.map((option) => (
+                    <OptionField
+                      key={option.name}
+                      option={option}
+                      value={form.aria2_options[option.name] ?? ""}
+                      onChange={(value) => setOption(option.name, value)}
+                    />
+                  ))}
+                </section>
+              ))}
+
+              {catalog && visibleOptions.length === 0 && (
+                <div className="aria2-empty">No options match “{optionQuery}”.</div>
+              )}
             </div>
           )}
 

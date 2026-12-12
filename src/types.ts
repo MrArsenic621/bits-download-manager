@@ -62,7 +62,22 @@ export interface Settings {
   shutdown_on_finish: boolean;
   close_to_tray: boolean;
   global_proxy: string;
+  aria2_options: Record<string, string>;
   youtube_cookie: string;
+}
+
+export type Aria2OptionKind = "boolean" | "number" | "select" | "text";
+
+export interface Aria2Option {
+  name: string;
+  short: string | null;
+  kind: Aria2OptionKind;
+  possible: string | null;
+  default: string | null;
+  description: string;
+  tags: string[];
+  managed: boolean;
+  restart: boolean;
 }
 
 export interface StreamFormat {

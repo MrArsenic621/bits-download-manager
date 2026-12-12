@@ -1,4 +1,6 @@
+use crate::aria2::is_managed_option;
 use crate::model::Settings;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 pub fn load(path: &PathBuf) -> Settings {
@@ -19,7 +21,26 @@ pub fn sanitize(mut s: Settings) -> Settings {
     s.default_split = s.default_split.clamp(1, 64);
     s.max_concurrent_downloads = s.max_concurrent_downloads.clamp(1, 16);
     s.default_dir = s.default_dir.trim().to_string();
+    s.aria2_options = sanitize_options(s.aria2_options);
     s
+}
+
+fn sanitize_options(options: BTreeMap<String, String>) -> BTreeMap<String, String> {
+    options
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let key = key
+                .trim()
+                .trim_start_matches('-')
+                .to_ascii_lowercase();
+            let value = value.trim().to_string();
+            if key.is_empty() || value.is_empty() || is_managed_option(&key) {
+                None
+            } else {
+                Some((key, value))
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -47,6 +68,28 @@ mod tests {
         assert_eq!(s.default_split, 8);
         assert_eq!(s.global_proxy, "socks5://127.0.0.1:1080");
         assert_eq!(s.youtube_cookie, "");
+        assert!(s.aria2_options.is_empty());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn sanitize_normalizes_and_drops_managed_options() {
+        use super::sanitize;
+        use crate::model::Settings;
+
+        let mut s = Settings::default();
+        s.aria2_options.insert("  --Timeout ".into(), " 10 ".into());
+        s.aria2_options.insert("rpc-secret".into(), "leak".into());
+        s.aria2_options.insert("split".into(), "8".into());
+        s.aria2_options.insert("bt-max-peers".into(), "  ".into());
+
+        let s = sanitize(s);
+        assert_eq!(
+            s.aria2_options.get("timeout").map(String::as_str),
+            Some("10")
+        );
+        assert!(!s.aria2_options.contains_key("rpc-secret"));
+        assert!(!s.aria2_options.contains_key("split"));
+        assert!(!s.aria2_options.contains_key("bt-max-peers"));
     }
 }
